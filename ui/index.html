@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>rag bot</title>
+<link href="https://fonts.googleapis.com/css2?family=Berkeley+Mono:wght@400;500&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#141311;--bg2:#1b1916;--bg3:#222018;--surface:#111009;
+  --border:#2c2924;--border2:#3a3730;--border3:#4a4740;
+  --text:#e2ddd6;--text2:#8a8680;--text3:#54524f;
+  --green:#52b788;--green2:#2d6a4f;--green3:#1a3d2e;
+  --amber:#d4a04a;--amber2:#7a5c20;
+  --red:#c0454f;--blue:#5b9bd5;
+  --tag:#252220;--tagb:#3a3730;--tagtext:#b8b4ac;
+  --mono:'Berkeley Mono',monospace;--serif:'Instrument Serif',Georgia,serif;
+  --sw:248px;--hh:42px;
+}
+[data-theme="light"]{
+  --bg:#f4f1ea;--bg2:#ede9e1;--bg3:#e5e1d8;--surface:#faf8f4;
+  --border:#d5d0c8;--border2:#c5c0b8;--border3:#b0ab9f;
+  --text:#1c1a17;--text2:#5a5750;--text3:#9a9690;
+  --green:#2d6a4f;--green2:#52b788;--green3:#d4f0e4;
+  --amber:#8a5c1a;--red:#9b2335;--blue:#1d4e89;
+  --tag:#eae6de;--tagb:#ccc8be;--tagtext:#4a4740;
+}
+html,body{height:100%;font-family:var(--mono);background:var(--bg);color:var(--text);font-size:13px;line-height:1.6;overflow:hidden}
+.app{display:flex;height:100vh}
+.sidebar{width:var(--sw);min-width:var(--sw);background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.logo{padding:14px 16px 13px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;flex-shrink:0}
+.logo-mark{width:26px;height:26px;border-radius:5px;background:var(--green3);border:1px solid var(--green2);display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--green);font-weight:500}
+.logo-text{font-family:var(--serif);font-style:italic;font-size:16px;color:var(--text)}
+.logo-sub{font-size:10px;color:var(--text3);letter-spacing:.06em;text-transform:uppercase;margin-top:1px}
+.sb-scroll{flex:1;overflow-y:auto;overflow-x:hidden}
+.sb-scroll::-webkit-scrollbar{width:3px}
+.sb-scroll::-webkit-scrollbar-thumb{background:var(--border2)}
+.sb-sec{border-bottom:1px solid var(--border)}
+.sb-hdr{display:flex;align-items:center;justify-content:space-between;padding:9px 14px 8px;cursor:pointer;user-select:none;font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.1em;transition:color .15s}
+.sb-hdr:hover{color:var(--text2)}
+.sb-hdr svg{transition:transform .2s;flex-shrink:0}
+.sb-hdr.open svg{transform:rotate(180deg)}
+.sb-body{display:none;padding:2px 14px 12px}
+.sb-body.open{display:block}
+.doc-status{display:flex;align-items:center;gap:7px;padding:4px 0 6px}
+.sdot{width:6px;height:6px;border-radius:50%;background:var(--text3);flex-shrink:0;transition:background .3s}
+.sdot.ready{background:var(--green)}
+.sdot.loading{background:var(--amber);animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{opacity:.4}50%{opacity:1}}
+.doc-name{font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px}
+.doc-meta{font-size:10px;color:var(--text3);margin-top:1px}
+.upload-btn{width:100%;margin-top:6px;padding:7px 10px;background:transparent;border:1px dashed var(--border2);border-radius:5px;color:var(--text3);font-family:var(--mono);font-size:11px;cursor:pointer;text-align:center;transition:all .15s}
+.upload-btn:hover{border-color:var(--green);color:var(--green);border-style:solid}
+.setting-row{display:flex;align-items:center;justify-content:space-between;padding:4px 0;font-size:11px;color:var(--text2)}
+.tog{position:relative;width:28px;height:16px;cursor:pointer;flex-shrink:0}
+.tog input{opacity:0;width:0;height:0;position:absolute}
+.tog-track{position:absolute;inset:0;background:var(--border2);border-radius:8px;transition:background .2s}
+.tog input:checked+.tog-track{background:var(--green)}
+.tog-thumb{position:absolute;top:2px;left:2px;width:12px;height:12px;background:#fff;border-radius:50%;transition:transform .2s;pointer-events:none}
+.tog input:checked~.tog-thumb{transform:translateX(12px)}
+.stat-row{display:flex;justify-content:space-between;padding:3px 0;font-size:11px}
+.stat-row span:first-child{color:var(--text2)}
+.stat-row span:last-child{color:var(--text3)}
+.param-row{padding:5px 0 7px}
+.param-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.param-lbl{font-size:11px;color:var(--text2)}
+.param-val{font-size:11px;color:var(--green);font-weight:500;min-width:28px;text-align:right}
+.param-desc{font-size:10px;color:var(--text3);margin-bottom:4px;line-height:1.4}
+input[type=range].pslider{
+  -webkit-appearance:none;appearance:none;width:100%;height:3px;
+  background:var(--border2);border-radius:2px;outline:none;cursor:pointer;
+}
+input[type=range].pslider::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;width:12px;height:12px;
+  background:var(--green);border-radius:50%;cursor:pointer;transition:background .15s;
+}
+input[type=range].pslider::-webkit-slider-thumb:hover{background:var(--green2)}
+input[type=range].pslider::-moz-range-thumb{width:12px;height:12px;background:var(--green);border-radius:50%;border:none;cursor:pointer}
+.param-divider{font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.1em;padding:6px 0 2px;margin-top:2px;border-top:1px solid var(--border)}
+.apply-btn{
+  width:100%;margin-top:8px;padding:6px 0;
+  background:var(--green3);border:1px solid var(--green2);border-radius:4px;
+  color:var(--green);font-family:var(--mono);font-size:11px;cursor:pointer;
+  text-align:center;transition:all .15s;
+}
+.apply-btn:hover{background:var(--green2);color:#fff}
+.mem-badge{background:var(--bg3);border:1px solid var(--border);border-radius:3px;padding:1px 5px;font-size:10px;color:var(--text3)}
+.mem-item{padding:3px 0;font-size:10px;color:var(--text3);display:flex;gap:5px;align-items:baseline}
+.mem-u{color:var(--amber)}
+.mem-a{color:var(--green)}
+.mem-preview{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px}
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+.header{height:var(--hh);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 18px;background:var(--surface);flex-shrink:0}
+.breadcrumb{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--text3)}
+.bcdot{width:6px;height:6px;border-radius:50%;background:var(--text3);transition:background .3s}
+.bcdot.ready{background:var(--green)}
+.bc-sep{color:var(--border2)}
+.bc-active{color:var(--text2)}
+.hdr-btns{display:flex;gap:8px}
+.hdr-btn{background:transparent;border:1px solid var(--border2);border-radius:4px;padding:4px 10px;font-family:var(--mono);font-size:11px;color:var(--text3);cursor:pointer;transition:all .15s}
+.hdr-btn:hover{border-color:var(--text2);color:var(--text2)}
+.main-wrap{position:relative;flex:1;display:flex;flex-direction:column;overflow:hidden}
+.drop-overlay{position:absolute;inset:0;background:rgba(82,183,136,.05);border:2px dashed var(--green);display:none;align-items:center;justify-content:center;font-size:14px;color:var(--green);pointer-events:none;z-index:10}
+.drop-overlay.active{display:flex}
+.chat{flex:1;overflow-y:auto;padding:20px 24px 12px}
+.chat::-webkit-scrollbar{width:4px}
+.chat::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;pointer-events:none;user-select:none}
+.ewm{font-family:var(--mono);font-size:clamp(64px,9vw,108px);font-weight:400;letter-spacing:-.04em;line-height:1;color:transparent;-webkit-text-stroke:1px rgba(255,255,255,.055)}
+[data-theme="light"] .ewm{-webkit-text-stroke:1px rgba(0,0,0,.07)}
+.esub{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--text3);opacity:.4;margin-top:12px}
+.ehint{font-size:11px;color:var(--text3);opacity:.28;margin-top:5px}
+.msg-user{display:flex;justify-content:flex-end;margin-bottom:14px;animation:fu .18s ease}
+.bubble{background:var(--bg3);border:1px solid var(--border2);border-radius:10px 10px 2px 10px;padding:9px 13px;max-width:560px;font-size:13px;color:var(--text);line-height:1.65}
+.msg-bot{margin-bottom:22px;animation:fu .18s ease}
+@keyframes fu{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.mhdr{display:flex;align-items:center;gap:6px;margin-bottom:7px;font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.07em}
+.mdot{width:5px;height:5px;border-radius:50%;background:var(--green)}
+.mdot.sys{background:var(--amber)}
+.mbody{font-size:13px;color:var(--text);line-height:1.82;max-width:720px}
+.mbody p{margin-bottom:6px}
+.mbody p:last-child{margin-bottom:0}
+.cn{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;background:var(--tag);border:1px solid var(--tagb);border-radius:3px;font-size:9px;color:var(--tagtext);vertical-align:super;margin:0 1px;cursor:pointer;font-weight:500;transition:all .15s}
+.cn:hover{background:var(--green2);border-color:var(--green);color:var(--green)}
+code{background:var(--tag);border:1px solid var(--tagb);border-radius:3px;padding:1px 5px;font-family:var(--mono);font-size:11px;color:var(--tagtext)}
+.trace{margin:10px 0 0;border:1px solid var(--border);border-radius:5px;overflow:hidden;background:var(--bg2)}
+.tr-hdr{display:flex;align-items:center;gap:7px;padding:7px 11px;cursor:pointer;font-size:11px;color:var(--text3);transition:background .15s;user-select:none}
+.tr-hdr:hover{background:var(--bg3)}
+.tr-arr{font-size:9px;transition:transform .2s}
+.tr-hdr.open .tr-arr{transform:rotate(90deg)}
+.tr-pill{background:var(--bg3);border:1px solid var(--border);border-radius:3px;padding:1px 6px;font-size:10px;color:var(--text3)}
+.tr-body{display:none;border-top:1px solid var(--border)}
+.tr-body.open{display:block}
+.tr-row{display:grid;grid-template-columns:20px 155px 1fr;border-bottom:1px solid var(--border);font-size:11px}
+.tr-row:last-child{border-bottom:none}
+.tr-a{padding:8px 4px 8px 11px;color:var(--text3)}
+.tr-f{padding:8px 8px 8px 0;color:var(--green);font-weight:500}
+.tr-r{padding:8px 11px;color:var(--text2);border-left:1px solid var(--border);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scores{display:flex;gap:1px;margin-top:10px}
+.sc{background:var(--bg2);border:1px solid var(--border);padding:5px 12px;text-align:center;min-width:78px}
+.sc:first-child{border-radius:4px 0 0 4px}
+.sc:last-child{border-radius:0 4px 4px 0}
+.sc-lbl{font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.07em}
+.sc-val{font-size:15px;font-weight:500;margin-top:2px}
+.vg{color:var(--green)}.va{color:var(--amber)}.vr{color:var(--red)}.vm{color:var(--text2)}
+.cblk{margin-top:12px;border-top:1px solid var(--border);padding-top:9px}
+.clbl{font-size:9px;text-transform:uppercase;letter-spacing:.1em;color:var(--text3);margin-bottom:5px}
+.crow{display:flex;align-items:baseline;gap:5px;padding:2px 0;font-size:11px;color:var(--text2)}
+.cidx{width:15px;height:15px;background:var(--tag);border:1px solid var(--tagb);border-radius:3px;font-size:9px;color:var(--tagtext);font-weight:500;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+.csrc{color:var(--text)}.cpg{color:var(--text3)}.csc{color:var(--text3)}
+.ch{color:var(--green)}.cm{color:var(--amber)}.cl{color:var(--red)}
+.loading{display:flex;align-items:center;gap:9px;margin-bottom:18px;color:var(--text3);font-size:11px}
+.dots span{display:inline-block;width:4px;height:4px;background:var(--green);border-radius:50%;margin:0 1px;animation:blink 1.2s infinite}
+.dots span:nth-child(2){animation-delay:.2s}
+.dots span:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,80%,100%{opacity:.15}40%{opacity:1}}
+.input-area{padding:10px 16px 13px;border-top:1px solid var(--border);background:var(--surface);flex-shrink:0}
+.iw{display:flex;align-items:flex-end;gap:0;background:var(--bg2);border:1px solid var(--border2);border-radius:8px;padding:0 10px;transition:border-color .15s}
+.iw:focus-within{border-color:var(--green2)}
+#qi{flex:1;background:transparent;border:none;outline:none;font-family:var(--mono);font-size:13px;color:var(--text);padding:11px 0;resize:none;max-height:110px;overflow-y:auto;line-height:1.5}
+#qi::placeholder{color:var(--text3)}
+.sendbtn{width:30px;height:30px;margin-bottom:9px;background:var(--green2);border:1px solid var(--green);border-radius:5px;color:var(--green);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s;flex-shrink:0}
+.sendbtn:hover{background:var(--green);color:#fff}
+.sendbtn:disabled{background:var(--bg3);border-color:var(--border);color:var(--text3);cursor:not-allowed}
+.sendbtn svg{width:13px;height:13px}
+.imeta{display:flex;align-items:center;justify-content:space-between;padding:5px 2px 0;font-size:10px;color:var(--text3)}
+.ihint{opacity:.45}
+.istats{display:flex;gap:10px}
+</style>
+</head>
+<body>
+<div class="app">
+
+<aside class="sidebar">
+  <div class="logo">
+    <div class="logo-mark">r</div>
+    <div>
+      <div class="logo-text">rag bot</div>
+      <div class="logo-sub">document intelligence</div>
+    </div>
+  </div>
+  <div class="sb-scroll">
+    <div class="sb-sec">
+      <div class="sb-hdr open" onclick="sbt(this)">Document<svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2 3.5L5 6.5L8 3.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></div>
+      <div class="sb-body open">
+        <div class="doc-status">
+          <div class="sdot" id="sdot"></div>
+          <div><div class="doc-name" id="sname">no document</div><div class="doc-meta" id="smeta">drop a file to begin</div></div>
+        </div>
+        <label style="display:block;cursor:pointer">
+          <input type="file" accept=".pdf,.docx,.pptx,.txt" id="fi" style="display:none">
+          <div class="upload-btn" id="ubtn">↑ upload file</div>
+        </label>
+      </div>
+    </div>
+    <div class="sb-sec">
+      <div class="sb-hdr open" onclick="sbt(this)">Display<svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2 3.5L5 6.5L8 3.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></div>
+      <div class="sb-body open">
+        <div class="setting-row">Tool trace<label class="tog"><input type="checkbox" id="sTrace" checked><div class="tog-track"></div><div class="tog-thumb"></div></label></div>
+        <div class="setting-row">Citations<label class="tog"><input type="checkbox" id="sCites" checked><div class="tog-track"></div><div class="tog-thumb"></div></label></div>
+        <div class="setting-row">Score badges<label class="tog"><input type="checkbox" id="sScores" checked><div class="tog-track"></div><div class="tog-thumb"></div></label></div>
+        <div class="setting-row">Light mode<label class="tog"><input type="checkbox" id="sTheme" onchange="setTheme(this)"><div class="tog-track"></div><div class="tog-thumb"></div></label></div>
+      </div>
+    </div>
+    <div class="sb-sec">
+      <div class="sb-hdr" onclick="sbt(this)">Parameters<svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2 3.5L5 6.5L8 3.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></div>
+      <div class="sb-body">
+        <div class="param-divider">Retrieval</div>
+        <div class="param-row">
+          <div class="param-top"><span class="param-lbl">vector top-k</span><span class="param-val" id="vVtk">20</span></div>
+          <div class="param-desc">candidates from vector search</div>
+          <input type="range" class="pslider" id="pVtk" min="5" max="40" step="1" value="20" oninput="updP('vVtk',this.value)">
+        </div>
+        <div class="param-row">
+          <div class="param-top"><span class="param-lbl">BM25 top-k</span><span class="param-val" id="vBtk">20</span></div>
+          <div class="param-desc">candidates from keyword search</div>
+          <input type="range" class="pslider" id="pBtk" min="5" max="40" step="1" value="20" oninput="updP('vBtk',this.value)">
+        </div>
+        <div class="param-row">
+          <div class="param-top"><span class="param-lbl">rerank top-k</span><span class="param-val" id="vRtk">5</span></div>
+          <div class="param-desc">final chunks after Cohere rerank</div>
+          <input type="range" class="pslider" id="pRtk" min="1" max="10" step="1" value="5" oninput="updP('vRtk',this.value)">
+        </div>
+        <div class="param-row">
+          <div class="param-top"><span class="param-lbl">min score</span><span class="param-val" id="vMs">0.10</span></div>
+          <div class="param-desc">Cohere threshold — drop below this</div>
+          <input type="range" class="pslider" id="pMs" min="0" max="0.5" step="0.01" value="0.10" oninput="updP('vMs',parseFloat(this.value).toFixed(2))">
+        </div>
+        <div class="param-divider">Generation</div>
+        <div class="param-row">
+          <div class="param-top"><span class="param-lbl">temperature</span><span class="param-val" id="vTemp">0.0</span></div>
+          <div class="param-desc">0 = deterministic, 1 = creative</div>
+          <input type="range" class="pslider" id="pTemp" min="0" max="1" step="0.05" value="0" oninput="updP('vTemp',parseFloat(this.value).toFixed(2))">
+        </div>
+        <div class="param-row">
+          <div class="param-top"><span class="param-lbl">max tokens</span><span class="param-val" id="vMxt">1500</span></div>
+          <div class="param-desc">max length of generated answer</div>
+          <input type="range" class="pslider" id="pMxt" min="256" max="4096" step="64" value="1500" oninput="updP('vMxt',this.value)">
+        </div>
+        <div class="param-divider">Memory</div>
+        <div class="param-row">
+          <div class="param-top"><span class="param-lbl">history turns</span><span class="param-val" id="vHt">10</span></div>
+          <div class="param-desc">conversation turns kept in context</div>
+          <input type="range" class="pslider" id="pHt" min="0" max="20" step="1" value="10" oninput="updP('vHt',this.value)">
+        </div>
+        <button class="apply-btn" onclick="applyParams()">apply parameters</button>
+      </div>
+    </div>
+    <div class="sb-sec">
+      <div class="sb-hdr" onclick="sbt(this)">Session<svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2 3.5L5 6.5L8 3.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></div>
+      <div class="sb-body">
+        <div class="stat-row"><span>Queries</span><span id="stQ">0</span></div>
+        <div class="stat-row"><span>Total cost</span><span id="stC">$0.0000</span></div>
+        <div class="stat-row"><span>Avg latency</span><span id="stL">—</span></div>
+        <div class="stat-row"><span>Tokens used</span><span id="stT">0</span></div>
+      </div>
+    </div>
+    <div class="sb-sec">
+      <div class="sb-hdr" onclick="sbt(this)">Memory<span class="mem-badge" id="mbadge">0</span><svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2 3.5L5 6.5L8 3.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></div>
+      <div class="sb-body" id="mlist"><div style="font-size:10px;color:var(--text3);padding:3px 0">conversation history appears here</div></div>
+    </div>
+  </div>
+</aside>
+
+<div class="main-wrap">
+  <div class="drop-overlay" id="dropOv">drop to index document</div>
+  <main class="main">
+    <header class="header">
+      <div class="breadcrumb">
+        <div class="bcdot" id="bcdot"></div>
+        <span class="bc-active" id="bcf">no document</span>
+        <span class="bc-sep">·</span>
+        <span id="bcc">0 chunks</span>
+        <span class="bc-sep">·</span>
+        <span id="bcs">idle</span>
+      </div>
+      <div class="hdr-btns">
+        <button class="hdr-btn" onclick="clearChat()">clear</button>
+        <button class="hdr-btn" id="themeBtn" onclick="toggleThemeBtn()">light mode</button>
+      </div>
+    </header>
+    <div class="chat" id="chat">
+      <div class="empty" id="empty">
+        <div class="ewm">rag bot.</div>
+        <div class="esub">document intelligence</div>
+        <div class="ehint">drop a file to begin</div>
+      </div>
+    </div>
+    <div class="input-area">
+      <div class="iw">
+        <textarea id="qi" rows="1" placeholder="ask anything about your document..." onkeydown="onKey(event)" oninput="onInp(this)"></textarea>
+        <button class="sendbtn" id="sb" onclick="send()" disabled>
+          <svg viewBox="0 0 14 14" fill="none"><path d="M7 11.5V2.5M7 2.5L3.5 6M7 2.5L10.5 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+      <div class="imeta">
+        <span class="ihint">↵ send · shift+↵ newline</span>
+        <div class="istats">
+          <span id="imem" style="color:var(--text3)">memory: 0 turns</span>
+          <span id="icost" style="color:var(--text3)">$0.0000</span>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+</div>
+
+<script>
+const API='http://localhost:8001';
+const S={doc:null,queries:0,cost:0,tokens:0,lats:[],mem:[]};
+const P={vector_top_k:20,bm25_top_k:20,rerank_top_k:5,min_score:0.10,temperature:0.0,max_tokens:1500,history_turns:10};
+
+function updP(valId, val) {
+  document.getElementById(valId).textContent = val;
+}
+
+async function applyParams() {
+  P.vector_top_k = parseInt(document.getElementById('pVtk').value);
+  P.bm25_top_k = parseInt(document.getElementById('pBtk').value);
+  P.rerank_top_k = parseInt(document.getElementById('pRtk').value);
+  P.min_score = parseFloat(document.getElementById('pMs').value);
+  P.temperature = parseFloat(document.getElementById('pTemp').value);
+  P.max_tokens = parseInt(document.getElementById('pMxt').value);
+  P.history_turns = parseInt(document.getElementById('pHt').value);
+  try {
+    await fetch(`${API}/params`, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(P)
+    });
+  } catch {}
+  sys(`parameters updated — vector_k: <code>${P.vector_top_k}</code> · rerank_k: <code>${P.rerank_top_k}</code> · min_score: <code>${P.min_score}</code> · temp: <code>${P.temperature}</code> · max_tokens: <code>${P.max_tokens}</code>`);
+}
+
+function sbt(h){h.classList.toggle('open');h.nextElementSibling.classList.toggle('open')}
+function setTheme(cb){document.documentElement.setAttribute('data-theme',cb.checked?'light':'dark');document.getElementById('themeBtn').textContent=cb.checked?'dark mode':'light mode'}
+function toggleThemeBtn(){const cb=document.getElementById('sTheme');cb.checked=!cb.checked;setTheme(cb)}
+
+const mw=document.querySelector('.main-wrap');
+const ov=document.getElementById('dropOv');
+let dc=0;
+mw.addEventListener('dragenter',e=>{e.preventDefault();dc++;ov.classList.add('active')});
+mw.addEventListener('dragleave',()=>{dc--;if(dc<=0){dc=0;ov.classList.remove('active')}});
+mw.addEventListener('dragover',e=>e.preventDefault());
+mw.addEventListener('drop',e=>{e.preventDefault();dc=0;ov.classList.remove('active');const f=e.dataTransfer.files[0];if(f)pf(f)});
+document.getElementById('fi').addEventListener('change',function(){if(this.files[0])pf(this.files[0])});
+document.getElementById('ubtn').addEventListener('click',()=>document.getElementById('fi').click());
+
+async function pf(file){
+  S.doc=file;
+  const ext=file.name.split('.').pop().toUpperCase();
+  setDs('loading',file.name,`${ext} · ${(file.size/1024).toFixed(0)} KB · indexing...`);
+  setBc('loading',file.name,'...','indexing');
+  document.getElementById('empty').style.display='none';
+  document.getElementById('qi').placeholder=`ask anything about ${file.name}...`;
+  sys(`indexing <code>${file.name}</code> — ingestion → chunking → embedding`);
+  try{
+    const fd=new FormData();fd.append('file',file);
+    const r=await fetch(`${API}/ingest`,{method:'POST',body:fd});
+    if(!r.ok)throw new Error();
+    const d=await r.json();
+    setDs('ready',file.name,`${ext} · ${d.pages||'?'} pages · ${d.chunks||'?'} chunks`);
+    setBc('ready',file.name,`${d.chunks||'?'} chunks`,'ready');
+    document.getElementById('sb').disabled=false;
+    sys(`ready · <code>${d.elements||'?'}</code> elements → <code>${d.chunks||'?'}</code> chunks → <code>${d.collections||'?'}</code> · cost $${(d.cost_usd||0).toFixed(4)}`);
+  }catch{
+    setDs('ready',file.name,`${ext} · demo mode`);
+    setBc('ready',file.name,'demo','demo mode');
+    document.getElementById('sb').disabled=false;
+    sys(`demo mode — backend not running at <code>${API}</code>. start with <code>uvicorn scripts.server:app --port 8001</code>`);
+  }
+}
+
+function setDs(state,name,meta){
+  const d=document.getElementById('sdot');
+  d.className='sdot'+(state==='ready'?' ready':state==='loading'?' loading':'');
+  document.getElementById('sname').textContent=name;
+  document.getElementById('smeta').textContent=meta;
+}
+function setBc(state,file,chunks,status){
+  document.getElementById('bcdot').className='bcdot'+(state==='ready'?' ready':'');
+  document.getElementById('bcf').textContent=file;
+  document.getElementById('bcc').textContent=chunks;
+  document.getElementById('bcs').textContent=status;
+}
+
+function onKey(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}}
+function onInp(el){el.style.height='auto';el.style.height=Math.min(el.scrollHeight,110)+'px';document.getElementById('sb').disabled=!el.value.trim()||!S.doc}
+
+async function send(){
+  const qi=document.getElementById('qi');
+  const q=qi.value.trim();if(!q||!S.doc)return;
+  qi.value='';onInp(qi);
+  document.getElementById('sb').disabled=true;
+  document.getElementById('empty').style.display='none';
+  addU(q);
+  const lid=addLoad();
+  const t0=Date.now();
+  try{
+    const r=await fetch(`${API}/query`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:q,params:P})});
+    if(!r.ok)throw new Error();
+    const d=await r.json();
+    const lat=((Date.now()-t0)/1000).toFixed(2);
+    rmLoad(lid);addBot(d,lat);updStats(d,lat);updMem(d.memory_turns,q,d.answer);
+  }catch{
+    const lat=((Date.now()-t0)/1000).toFixed(2);
+    rmLoad(lid);
+    const demo={answer:`Demo mode — backend not connected at <code>${API}</code>.\n\nThe pipeline runs: classify → HyDE embed → hybrid search → RRF → Cohere rerank → parent expand → GPT-4o generate.`,synthesis_mode:'compact',answer_confidence:'high',chunks_used:3,tokens_used:420,cost_usd:0.0045,fallback_triggered:false,memory_turns:S.mem.length+2,citations:[{index:1,source:S.doc?.name||'doc.pdf',page:5,cohere_score:0.882,confidence:'high'},{index:2,source:S.doc?.name||'doc.pdf',page:7,cohere_score:0.743,confidence:'high'}],retrieval:{classification:'prose',rrf_candidates:32,after_rerank:3,duration:lat,cache_hit:false}};
+    addBot(demo,lat);updStats(demo,lat);updMem(S.mem.length+2,q,demo.answer);
+  }
+}
+
+function addU(text){
+  const chat=document.getElementById('chat');
+  const el=document.createElement('div');el.className='msg-user';
+  el.innerHTML=`<div class="bubble">${esc(text)}</div>`;
+  chat.appendChild(el);scr();
+}
+
+function addBot(d,lat){
+  const chat=document.getElementById('chat');
+  const el=document.createElement('div');el.className='msg-bot';
+  const showT=document.getElementById('sTrace').checked;
+  const showC=document.getElementById('sCites').checked;
+  const showS=document.getElementById('sScores').checked;
+  let tr='';
+  if(showT&&d.retrieval){
+    const r=d.retrieval;
+    tr=`<div class="trace"><div class="tr-hdr" onclick="togTr(this)"><span class="tr-arr">▶</span>tool trace<span class="tr-pill">4 calls · ${lat}s</span>${r.cache_hit?'<span class="tr-pill">cached</span>':''}</div><div class="tr-body"><div class="tr-row"><div class="tr-a">→</div><div class="tr-f">classify_query</div><div class="tr-r">type: ${r.classification||'prose'} → collection: ${r.classification||'prose'}</div></div><div class="tr-row"><div class="tr-a">→</div><div class="tr-f">hybrid_search</div><div class="tr-r">vector + BM25 → ${r.rrf_candidates||'?'} fused via RRF</div></div><div class="tr-row"><div class="tr-a">→</div><div class="tr-f">cohere_rerank</div><div class="tr-r">${r.rrf_candidates||'?'} → ${r.after_rerank||'?'} after cross-encoder rerank</div></div><div class="tr-row"><div class="tr-a">→</div><div class="tr-f">generate · ${d.synthesis_mode||'compact'}</div><div class="tr-r">${d.tokens_used||'?'} tokens · $${(d.cost_usd||0).toFixed(4)} · ${d.answer_confidence||'?'} confidence</div></div></div></div>`;
+  }
+  let ci='';
+  if(showC&&d.citations?.length){
+    ci='<div class="cblk"><div class="clbl">Sources</div>'+d.citations.map(c=>`<div class="crow"><span class="cidx">${c.index}</span><span class="csrc">${c.source}</span>${c.page?`<span class="cpg">, p.${c.page}</span>`:''}<span class="csc">— ${c.cohere_score.toFixed(3)} <span class="c${c.confidence[0]}">(${c.confidence})</span></span></div>`).join('')+'</div>';
+  }
+  let sc='';
+  if(showS){
+    const conf=d.answer_confidence||'high';
+    const cv=conf==='high'?'vg':conf==='medium'?'va':'vr';
+    sc=`<div class="scores"><div class="sc"><div class="sc-lbl">Confidence</div><div class="sc-val ${cv}">${conf}</div></div><div class="sc"><div class="sc-lbl">Mode</div><div class="sc-val vm">${d.synthesis_mode||'compact'}</div></div><div class="sc"><div class="sc-lbl">Chunks</div><div class="sc-val vm">${d.chunks_used||'?'}</div></div><div class="sc"><div class="sc-lbl">Latency</div><div class="sc-val vm">${lat}s</div></div></div>`;
+  }
+  el.innerHTML=`<div class="mhdr"><div class="mdot"></div>rag bot</div><div class="mbody">${fmtA(d.answer||'')}</div>${tr}${ci}${sc}`;
+  chat.appendChild(el);scr();
+}
+
+function sys(html){
+  const chat=document.getElementById('chat');
+  const el=document.createElement('div');el.className='msg-bot';
+  el.innerHTML=`<div class="mhdr"><div class="mdot sys"></div>system</div><div class="mbody" style="color:var(--text2)">${html}</div>`;
+  chat.appendChild(el);scr();
+}
+
+function addLoad(){
+  const chat=document.getElementById('chat');
+  const id='l'+Date.now();
+  const el=document.createElement('div');el.id=id;el.className='loading';
+  el.innerHTML=`<div class="mdot"></div><span>retrieving</span><span class="dots"><span></span><span></span><span></span></span>`;
+  chat.appendChild(el);scr();return id;
+}
+function rmLoad(id){document.getElementById(id)?.remove()}
+function togTr(h){h.classList.toggle('open');h.nextElementSibling.classList.toggle('open')}
+function fmtA(text){return'<p>'+esc(text).replace(/\[(\d+)\]/g,'<span class="cn">$1</span>').replace(/\n\n/g,'</p><p>').replace(/\n/g,'<br>')+'</p>'}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/`([^`]+)`/g,'<code>$1</code>')}
+function scr(){const c=document.getElementById('chat');setTimeout(()=>c.scrollTop=c.scrollHeight,40)}
+
+function updStats(d,lat){
+  S.queries++;S.cost+=d.cost_usd||0;S.tokens+=d.tokens_used||0;S.lats.push(parseFloat(lat));
+  document.getElementById('stQ').textContent=S.queries;
+  document.getElementById('stC').textContent='$'+S.cost.toFixed(4);
+  document.getElementById('stT').textContent=S.tokens.toLocaleString();
+  document.getElementById('stL').textContent=(S.lats.reduce((a,b)=>a+b,0)/S.lats.length).toFixed(2)+'s';
+  document.getElementById('icost').textContent='$'+S.cost.toFixed(4);
+}
+
+function updMem(turns,q,a){
+  S.mem.push({r:'u',c:q},{r:'a',c:a});
+  const n=turns||S.mem.length;
+  document.getElementById('mbadge').textContent=n;
+  document.getElementById('imem').textContent=`memory: ${n} turns`;
+  const ml=document.getElementById('mlist');
+  if(!S.mem.length){ml.innerHTML='<div style="font-size:10px;color:var(--text3);padding:3px 0">conversation history appears here</div>';return}
+  ml.innerHTML=S.mem.slice(-6).map(m=>`<div class="mem-item"><span class="mem-${m.r}">${m.r==='u'?'usr':'bot'}</span><span class="mem-preview">${esc(m.c.slice(0,48))}${m.c.length>48?'…':''}</span></div>`).join('');
+}
+
+function clearChat(){
+  const chat=document.getElementById('chat');
+  Array.from(chat.children).forEach(el=>{if(el.id!=='empty')el.remove()});
+  if(!S.doc)document.getElementById('empty').style.display='flex';
+  else document.getElementById('empty').style.display='none';
+  S.mem=[];updMem(0,'','');
+  fetch(`${API}/memory`,{method:'DELETE'}).catch(()=>{});
+}
+
+window.addEventListener('load',async()=>{
+  try{
+    const r=await fetch(`${API}/health`);
+    const d=await r.json();
+    if(d.indexed&&d.document){
+      S.doc={name:d.document};
+      setDs('ready',d.document,`${d.chunks||0} chunks · reloaded`);
+      setBc('ready',d.document,`${d.chunks||0} chunks`,'ready');
+      document.getElementById('qi').placeholder=`ask anything about ${d.document}...`;
+      document.getElementById('sb').disabled=false;
+      document.getElementById('empty').style.display='none';
+      sys(`index reloaded — <code>${d.document}</code> · <code>${d.chunks||0}</code> chunks ready`);
+    }
+  }catch{}
+});
+</script>
+</body>
+</html>

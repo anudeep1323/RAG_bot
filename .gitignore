@@ -1,0 +1,41 @@
+# Environment & Secrets
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+*.egg
+.venv/
+venv/
+
+# Data (don't commit user documents or vector DBs)
+data/raw/*
+data/processed/*
+data/ui_chroma/
+data/smoke_test_chroma/
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+
+# DeepEval cache
+.deepeval/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Docker
+docker-compose.override.yml
